@@ -281,3 +281,75 @@ def test_tc14_llm_unavailable_falls_back_to_mock_mode(
     assert explanation["fallback_used"] is True
     assert "mock ai mode" in explanation["mode_label"].lower()
     assert snapshot["run"]["run_status"] == "PENDING_APPROVAL"
+
+
+def test_ui_end_to_end_flows_and_routing(db_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Verify Streamlit UI navigation, New Registration routing, Approval refresh, and Pause/Resume."""
+    from streamlit.testing.v1 import AppTest
+
+    monkeypatch.setenv("ENROLLIX_DB_PATH", str(db_path))
+
+    # 1. Start on Dashboard, jump to New Registration via top nav
+    app_file = Path(__file__).resolve().parent.parent / "app.py"
+    at = AppTest.from_file(app_file, default_timeout=10).run()
+    assert not at.exception
+    assert at.session_state["active_page"] == "Dashboard"
+
+    at.button(key="top_nav_New Registration").click().run()
+    assert at.session_state["active_page"] == "New Registration"
+
+    # 2. Pick S101 -> CS301 from Directory Picker and submit -> must route to Approval
+    at.selectbox[0].set_value("S101").run()
+    at.selectbox[1].set_value("CS301").run()
+    submit_btn = next(b for b in at.button if b.label == "Start Registration Workflow")
+    submit_btn.click().run()
+
+    assert not at.exception
+    assert at.session_state["active_page"] == "Approval"
+    assert any("passed all 5 checks" in s.value.lower() for s in at.success)
+
+    # 3. Confirm registration -> must refresh cleanly with NO stale Confirm/Reject buttons
+    confirm_btn = next(b for b in at.button if "Confirm Registration" in b.label)
+    confirm_btn.click().run()
+
+    assert not at.exception
+    assert at.session_state["active_page"] == "Approval"
+    assert any("confirmed for S101 in CS301" in s.value for s in at.success)
+    assert not any("Confirm Registration" in b.label for b in at.button)
+
+    # 4. Submit failing case S104 -> CS304 -> must route to Workflow Monitor showing error banner
+    at.button(key="top_nav_New Registration").click().run()
+    at.selectbox[0].set_value("S104").run()
+    at.selectbox[1].set_value("CS304").run()
+    next(b for b in at.button if b.label == "Start Registration Workflow").click().run()
+
+    assert not at.exception
+    assert at.session_state["active_page"] == "Workflow Monitor"
+    assert any("Seat Availability" in e.value for e in at.error)
+
+    # 5. Submit Pause & Resume case S101 -> CS305 -> must route to Workflow Monitor (PAUSED) then Approval on Resume
+    at.button(key="top_nav_New Registration").click().run()
+    at.selectbox[0].set_value("S101").run()
+    at.selectbox[1].set_value("CS305").run()
+    at.radio[1].set_value("Run First 2 Steps & Pause Automatically")
+    next(b for b in at.button if b.label == "Start Registration Workflow").click().run()
+
+    assert not at.exception
+    assert at.session_state["active_page"] == "Workflow Monitor"
+    resume_btn = next(b for b in at.button if "Resume & Complete Validations" in b.label)
+    resume_btn.click().run()
+
+    assert not at.exception
+    assert at.session_state["active_page"] == "Approval"
+
+    # 6. Verify Custom ID mode works for unknown student (S999 -> CS301) -> Workflow Monitor
+    at.button(key="top_nav_New Registration").click().run()
+    at.radio[0].set_value("Enter Custom Student ID / Course Code").run()
+    at.text_input[0].input("S999")
+    at.text_input[1].input("CS301")
+    next(b for b in at.button if b.label == "Start Registration Workflow").click().run()
+
+    assert not at.exception
+    assert at.session_state["active_page"] == "Workflow Monitor"
+    assert any("Student Check" in e.value for e in at.error)
+

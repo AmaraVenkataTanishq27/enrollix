@@ -90,7 +90,7 @@ All prompts used during requirement analysis, workflow design, database design, 
 
 ## 7. Testing Performed
 
-Automated tests in `tests/test_enrollix.py` were executed via `.venv\Scripts\python.exe -m pytest -v` and **all 15 tests passed in 2.95s**:
+Automated tests in `tests/test_enrollix.py` were executed via `.venv\Scripts\python.exe -m pytest -v` and **all 16 tests passed in 6.83s** (covering `TC-01` through `TC-14`, database schema integrity, and end-to-end Streamlit UI navigation/routing via `AppTest`):
 
 | Test ID | Scenario | Result |
 | --- | --- | --- |
@@ -109,6 +109,7 @@ Automated tests in `tests/test_enrollix.py` were executed via `.venv\Scripts\pyt
 | TC-12 | Two requests competing for final seat (`CS306`, 1 seat) — only 1 succeeds | PASSED |
 | TC-13 | Database error before commit rolls back seat & registration cleanly | PASSED |
 | TC-14 | Unavailable live LLM falls back to Mock AI Mode cleanly | PASSED |
+| UI E2E | Streamlit `AppTest` navigation, New Registration routing, Approval refresh, Pause/Resume, and custom ID error handling | PASSED |
 
 ---
 

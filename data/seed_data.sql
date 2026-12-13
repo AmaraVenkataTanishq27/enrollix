@@ -1,5 +1,5 @@
 -- Enrollix Course Registration Seed Data
--- Fictional student, course, prerequisite, timetable, registration, and demo workflow fixtures.
+-- Fictional 20-student dataset, 10 elective courses, prerequisites, schedules, and demo runs.
 
 INSERT INTO students (student_id, student_name, fee_status) VALUES
     ('S101', 'Aarav Sharma', 'Paid'),
@@ -13,7 +13,15 @@ INSERT INTO students (student_id, student_name, fee_status) VALUES
     ('S109', 'Rohan Verma', 'Paid'),
     ('S110', 'Priya Menon', 'Paid'),
     ('S111', 'Aditya Kulkarni', 'Unpaid'),
-    ('S112', 'Sneha Iyer', 'Paid');
+    ('S112', 'Sneha Iyer', 'Paid'),
+    ('S113', 'Ishaan Malhotra', 'Paid'),
+    ('S114', 'Kavya Reddy', 'Paid'),
+    ('S115', 'Arjun Deshmukh', 'Unpaid'),
+    ('S116', 'Tanvi Chatterjee', 'Paid'),
+    ('S117', 'Siddharth Joshi', 'Paid'),
+    ('S118', 'Anjali Menon', 'Paid'),
+    ('S119', 'Kabir Khanna', 'Unpaid'),
+    ('S120', 'Riya Kapoor', 'Paid');
 
 INSERT INTO courses (course_code, course_name, prerequisite, available_seats) VALUES
     ('CS301', 'Data Science', 'CS201', 10),
@@ -55,7 +63,28 @@ INSERT INTO student_completed_courses (student_id, course_code) VALUES
     ('S111', 'CS301'),
     ('S112', 'CS201'),
     ('S112', 'CS202'),
-    ('S112', 'CS301');
+    ('S112', 'CS301'),
+    ('S113', 'CS201'),
+    ('S113', 'CS202'),
+    ('S113', 'CS301'),
+    ('S113', 'CS302'),
+    ('S114', 'CS201'),
+    ('S114', 'CS202'),
+    ('S115', 'CS201'),
+    ('S115', 'CS202'),
+    ('S115', 'CS301'),
+    ('S116', 'CS201'),
+    ('S116', 'CS202'),
+    ('S116', 'CS301'),
+    ('S116', 'CS305'),
+    ('S117', 'CS202'),
+    ('S118', 'CS201'),
+    ('S118', 'CS202'),
+    ('S118', 'CS301'),
+    ('S120', 'CS201'),
+    ('S120', 'CS202'),
+    ('S120', 'CS301'),
+    ('S120', 'CS302');
 
 -- Course meeting schedules (24-hour HH:MM format)
 INSERT INTO course_schedule (course_code, day_of_week, start_time, end_time) VALUES
@@ -80,15 +109,19 @@ INSERT INTO course_schedule (course_code, day_of_week, start_time, end_time) VAL
 INSERT INTO course_registrations (registration_id, student_id, course_code, registered_at, registration_status) VALUES
     ('REG-SEED-001', 'S105', 'CS301', '2026-12-01T09:00:00+00:00', 'CONFIRMED'),
     ('REG-SEED-002', 'S109', 'CS302', '2026-12-02T10:15:00+00:00', 'CONFIRMED'),
-    ('REG-SEED-003', 'S110', 'CS309', '2026-12-03T11:30:00+00:00', 'CONFIRMED');
+    ('REG-SEED-003', 'S110', 'CS309', '2026-12-03T11:30:00+00:00', 'CONFIRMED'),
+    ('REG-SEED-004', 'S113', 'CS308', '2026-12-04T10:00:00+00:00', 'CONFIRMED'),
+    ('REG-SEED-005', 'S116', 'CS310', '2026-12-05T13:20:00+00:00', 'CONFIRMED');
 
--- Sample workflow runs across every status so Dashboard, Monitor, Approval, and History are immediately populated
+-- Sample workflow runs across every status so Dashboard, Monitor, Approval, and History are populated
 INSERT INTO registration_runs (run_id, student_id, course_code, current_step, run_status, pending_approval, updated_at) VALUES
     ('RUN-DEMO-001', 'S105', 'CS301', 'completed', 'COMPLETED', 0, '2026-12-01T09:00:00+00:00'),
     ('RUN-DEMO-002', 'S106', 'CS302', 'approval_pending', 'PENDING_APPROVAL', 1, '2026-12-09T14:20:00+00:00'),
     ('RUN-DEMO-003', 'S110', 'CS307', 'fee_verification', 'PAUSED', 0, '2026-12-09T16:05:00+00:00'),
     ('RUN-DEMO-004', 'S107', 'CS301', 'fee_verification', 'FAILED', 0, '2026-12-08T11:45:00+00:00'),
-    ('RUN-DEMO-005', 'S112', 'CS309', 'rejected', 'REJECTED', 0, '2026-12-07T15:10:00+00:00');
+    ('RUN-DEMO-005', 'S112', 'CS309', 'rejected', 'REJECTED', 0, '2026-12-07T15:10:00+00:00'),
+    ('RUN-DEMO-006', 'S113', 'CS308', 'completed', 'COMPLETED', 0, '2026-12-04T10:00:00+00:00'),
+    ('RUN-DEMO-007', 'S116', 'CS310', 'completed', 'COMPLETED', 0, '2026-12-05T13:20:00+00:00');
 
 INSERT INTO run_steps (run_id, step_name, step_status, result_message) VALUES
     -- RUN-DEMO-001 (COMPLETED)
@@ -119,4 +152,18 @@ INSERT INTO run_steps (run_id, step_name, step_status, result_message) VALUES
     ('RUN-DEMO-005', 'prerequisite_verification', 'PASSED', 'No prerequisite required for CS309 (UI/UX Engineering).'),
     ('RUN-DEMO-005', 'fee_verification', 'PASSED', 'Fee status verified as ''Paid'' for student S112.'),
     ('RUN-DEMO-005', 'seat_availability', 'PASSED', 'Seat check passed: 12 seat(s) available in CS309.'),
-    ('RUN-DEMO-005', 'timetable_conflict', 'PASSED', 'No timetable conflicts found for S112 with CS309.');
+    ('RUN-DEMO-005', 'timetable_conflict', 'PASSED', 'No timetable conflicts found for S112 with CS309.'),
+
+    -- RUN-DEMO-006 (COMPLETED)
+    ('RUN-DEMO-006', 'student_verification', 'PASSED', 'Student verified: Ishaan Malhotra (S113).'),
+    ('RUN-DEMO-006', 'prerequisite_verification', 'PASSED', 'Prerequisite ''CS302'' completed by student S113.'),
+    ('RUN-DEMO-006', 'fee_verification', 'PASSED', 'Fee status verified as ''Paid'' for student S113.'),
+    ('RUN-DEMO-006', 'seat_availability', 'PASSED', 'Seat check passed: 8 seat(s) available in CS308.'),
+    ('RUN-DEMO-006', 'timetable_conflict', 'PASSED', 'No timetable conflicts found for S113 with CS308.'),
+
+    -- RUN-DEMO-007 (COMPLETED)
+    ('RUN-DEMO-007', 'student_verification', 'PASSED', 'Student verified: Tanvi Chatterjee (S116).'),
+    ('RUN-DEMO-007', 'prerequisite_verification', 'PASSED', 'Prerequisite ''CS305'' completed by student S116.'),
+    ('RUN-DEMO-007', 'fee_verification', 'PASSED', 'Fee status verified as ''Paid'' for student S116.'),
+    ('RUN-DEMO-007', 'seat_availability', 'PASSED', 'Seat check passed: 4 seat(s) available in CS310.'),
+    ('RUN-DEMO-007', 'timetable_conflict', 'PASSED', 'No timetable conflicts found for S116 with CS310.');

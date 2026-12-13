@@ -46,6 +46,17 @@ PAGES = (
     "Registration History",
 )
 
+HUMAN_STEP_NAMES = {
+    "student_verification": "Student Check",
+    "prerequisite_verification": "Prerequisite Check",
+    "fee_verification": "Fee Check",
+    "seat_availability": "Seat Availability",
+    "timetable_conflict": "Timetable Check",
+    "approval_pending": "Awaiting Approval",
+    "completed": "Completed",
+    "rejected": "Rejected",
+}
+
 STATUS_BADGE_STYLES = {
     "IN_PROGRESS": ("#DBEAFE", "#1D4ED8"),
     "PAUSED": ("#FEF3C7", "#B45309"),
@@ -59,12 +70,12 @@ STATUS_BADGE_STYLES = {
 
 
 def inject_styles() -> None:
-    """Apply clean, subtle styling for cards, badges, and step timelines."""
+    """Apply clean styling for cards, badges, KPI tiles, and step pipelines."""
     st.markdown(
         """
         <style>
         .block-container {
-            padding-top: 1.5rem;
+            padding-top: 1.25rem;
             padding-bottom: 2.5rem;
             max-width: 1180px;
         }
@@ -73,7 +84,7 @@ def inject_styles() -> None:
             color: #FFFFFF;
             padding: 1.25rem 1.5rem;
             border-radius: 12px;
-            margin-bottom: 1.25rem;
+            margin-bottom: 1.15rem;
         }
         .enrollix-hero h1 {
             margin: 0;
@@ -85,6 +96,27 @@ def inject_styles() -> None:
             margin: 0.35rem 0 0 0;
             color: #CBD5E1;
             font-size: 0.95rem;
+        }
+        .kpi-card {
+            background: #FFFFFF;
+            border: 1px solid #E2E8F0;
+            border-radius: 10px;
+            padding: 0.75rem 0.95rem;
+            margin-bottom: 0.65rem;
+        }
+        .kpi-label {
+            color: #64748B;
+            font-size: 0.78rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+        }
+        .kpi-value {
+            color: #0F172A;
+            font-size: 1.25rem;
+            font-weight: 700;
+            margin-top: 0.2rem;
+            word-break: break-word;
         }
         .status-badge {
             display: inline-block;
@@ -135,11 +167,64 @@ def render_badge(status: str) -> str:
     )
 
 
-def navigate_to(page: str, run_id: str | None = None) -> None:
-    """Queue a page navigation update and optionally select a run ID."""
+def render_kpi_card(label: str, value: str) -> None:
+    """Render a non-truncating KPI card."""
+    st.markdown(
+        f"""
+        <div class="kpi-card">
+            <div class="kpi-label">{html.escape(label)}</div>
+            <div class="kpi-value">{html.escape(value)}</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def navigate_to(
+    page: str,
+    run_id: str | None = None,
+    flash: tuple[str, str] | None = None,
+) -> None:
+    """Queue a page navigation update, optionally select a run ID, and attach a flash banner."""
     st.session_state["pending_page"] = page
     if run_id is not None:
         st.session_state["selected_run_id"] = run_id
+        st.session_state["sync_run_selection"] = True
+    if flash is not None:
+        st.session_state["flash_banner"] = flash
+
+
+def render_top_nav(active_page: str) -> None:
+    """Render an always-visible category bar so navigation works even with sidebar collapsed."""
+    cols = st.columns(len(PAGES))
+    for col, page_name in zip(cols, PAGES):
+        is_current = page_name == active_page
+        with col:
+            if st.button(
+                page_name,
+                key=f"top_nav_{page_name}",
+                type="primary" if is_current else "secondary",
+                width="stretch",
+            ):
+                if not is_current:
+                    navigate_to(page_name)
+                    st.rerun()
+
+
+def show_flash_banner() -> None:
+    """Display and clear any queued cross-page flash message."""
+    banner = st.session_state.pop("flash_banner", None)
+    if not banner:
+        return
+    level, message = banner
+    if level == "success":
+        st.success(message)
+    elif level == "warning":
+        st.warning(message)
+    elif level == "error":
+        st.error(message)
+    else:
+        st.info(message)
 
 
 def render_step_pipeline(steps: list[dict]) -> None:
@@ -235,14 +320,14 @@ def render_dashboard() -> None:
     st.markdown("### Quick Actions")
     q1, q2, q3 = st.columns(3)
     with q1:
-        if st.button("➕ Start New Registration", use_container_width=True, type="primary"):
+        if st.button("➕ Start New Registration", width="stretch", type="primary"):
             navigate_to("New Registration")
             st.rerun()
     with q2:
         pending_runs = list_runs(status_filter="PENDING_APPROVAL")
         if st.button(
             f"✅ Review Pending Approvals ({len(pending_runs)})",
-            use_container_width=True,
+            width="stretch",
         ):
             if pending_runs:
                 navigate_to("Approval", pending_runs[0]["run_id"])
@@ -253,7 +338,7 @@ def render_dashboard() -> None:
         paused_runs = list_runs(status_filter="PAUSED")
         if st.button(
             f"⏯️ Resume Paused Runs ({len(paused_runs)})",
-            use_container_width=True,
+            width="stretch",
         ):
             if paused_runs:
                 navigate_to("Workflow Monitor", paused_runs[0]["run_id"])
@@ -264,7 +349,7 @@ def render_dashboard() -> None:
     left, right = st.columns([1.25, 1])
     with left:
         st.markdown("### Recent Workflow Runs")
-        runs = list_runs()[:8]
+        runs = list_runs()[:10]
         if not runs:
             st.info("No registration runs yet. Start one from 'New Registration'.")
         else:
@@ -275,13 +360,13 @@ def render_dashboard() -> None:
                         "Student": r["student_id"],
                         "Course": r["course_code"],
                         "Status": r["run_status"],
-                        "Current Step": r["current_step"],
+                        "Current Step": HUMAN_STEP_NAMES.get(r["current_step"], r["current_step"]),
                         "Pending Approval": bool(r["pending_approval"]),
                         "Updated At": r["updated_at"],
                     }
                     for r in runs
                 ],
-                use_container_width=True,
+                width="stretch",
                 hide_index=True,
             )
 
@@ -298,20 +383,24 @@ def render_dashboard() -> None:
                 }
                 for c in courses
             ],
-            use_container_width=True,
+            width="stretch",
             hide_index=True,
         )
 
 
 def render_new_registration() -> None:
-    """New Registration screen with direct input validation and execution mode choices."""
+    """New Registration screen with directory picker, test presets, and custom ID entry."""
     st.header("New Elective Registration Request")
     st.caption(
-        "Enter any Student ID and Course Code (or load a test preset) to start a persisted workflow run."
+        "Select a student and course from the directory, choose a test preset, or type custom IDs."
     )
 
+    students = get_all_students()
+    courses = get_all_courses()
+    student_map = {s["student_id"]: s for s in students}
+    course_map = {c["course_code"]: c for c in courses}
+
     presets = {
-        "Custom Input": ("", ""),
         "TC-01: Successful Eligibility (S101 → CS301)": ("S101", "CS301"),
         "TC-02: Missing Prerequisite (S103 → CS301)": ("S103", "CS301"),
         "TC-03: Unpaid Fees (S102 → CS301)": ("S102", "CS301"),
@@ -322,26 +411,65 @@ def render_new_registration() -> None:
         "TC-08: Unknown Course Code (S101 → CS999)": ("S101", "CS999"),
     }
 
-    selected_preset = st.selectbox(
-        "Optional Scenario Preset (for quick verification)",
-        options=list(presets.keys()),
+    input_mode = st.radio(
+        "Input Method",
+        options=[
+            "Pick Student & Course from Directory",
+            "Quick Test Scenario Preset",
+            "Enter Custom Student ID / Course Code",
+        ],
+        horizontal=True,
     )
-    preset_student, preset_course = presets[selected_preset]
+
+    default_student = ""
+    default_course = ""
+    if input_mode == "Pick Student & Course from Directory":
+        d1, d2 = st.columns(2)
+        with d1:
+            chosen_student = st.selectbox(
+                "Student",
+                options=[s["student_id"] for s in students],
+                format_func=lambda sid: (
+                    f"{sid} — {student_map[sid]['student_name']} ({student_map[sid]['fee_status']})"
+                ),
+            )
+            default_student = chosen_student
+        with d2:
+            chosen_course = st.selectbox(
+                "Preferred Course",
+                options=[c["course_code"] for c in courses],
+                format_func=lambda code: (
+                    f"{code} — {course_map[code]['course_name']} "
+                    f"({course_map[code]['available_seats']} seats, Prereq: {course_map[code]['prerequisite'] or 'None'})"
+                ),
+            )
+            default_course = chosen_course
+    elif input_mode == "Quick Test Scenario Preset":
+        selected_preset = st.selectbox(
+            "Test Scenario Preset",
+            options=list(presets.keys()),
+        )
+        default_student, default_course = presets[selected_preset]
 
     with st.form("new_registration_form"):
-        c1, c2 = st.columns(2)
-        with c1:
-            student_id = st.text_input(
-                "Student ID",
-                value=preset_student,
-                placeholder="e.g., S101",
-            )
-        with c2:
-            course_code = st.text_input(
-                "Preferred Course Code",
-                value=preset_course,
-                placeholder="e.g., CS301",
-            )
+        if input_mode == "Enter Custom Student ID / Course Code":
+            c1, c2 = st.columns(2)
+            with c1:
+                student_id = st.text_input(
+                    "Student ID",
+                    value="",
+                    placeholder="e.g., S101 or S999",
+                )
+            with c2:
+                course_code = st.text_input(
+                    "Preferred Course Code",
+                    value="",
+                    placeholder="e.g., CS301 or CS999",
+                )
+        else:
+            student_id = default_student
+            course_code = default_course
+            st.info(f"Selected Request: **{student_id}** → **{course_code}**")
 
         exec_mode = st.radio(
             "Workflow Execution Mode",
@@ -366,23 +494,56 @@ def render_new_registration() -> None:
             else:
                 snapshot = created
 
-            st.session_state["selected_run_id"] = run_id
             run = snapshot["run"]
-            st.success(f"Run `{run_id}` created — Current status: **{run['run_status']}**")
+            status = run["run_status"]
 
-            if run["run_status"] == "PENDING_APPROVAL":
-                navigate_to("Approval", run_id)
+            if status == "PENDING_APPROVAL":
+                navigate_to(
+                    "Approval",
+                    run_id,
+                    flash=(
+                        "success",
+                        f"Run {run_id} ({run['student_id']} → {run['course_code']}) passed all 5 checks! "
+                        "Review and click Confirm Registration below.",
+                    ),
+                )
+            elif status == "FAILED":
+                step_label = HUMAN_STEP_NAMES.get(run["current_step"], run["current_step"])
+                navigate_to(
+                    "Workflow Monitor",
+                    run_id,
+                    flash=(
+                        "error",
+                        f"Run {run_id} ({run['student_id']} → {run['course_code']}) stopped at "
+                        f"'{step_label}': {snapshot.get('message', '')}",
+                    ),
+                )
+            elif status == "PAUSED":
+                navigate_to(
+                    "Workflow Monitor",
+                    run_id,
+                    flash=(
+                        "warning",
+                        f"Run {run_id} paused in SQLite after 2 steps. Click Resume when ready.",
+                    ),
+                )
             else:
-                navigate_to("Workflow Monitor", run_id)
+                navigate_to(
+                    "Workflow Monitor",
+                    run_id,
+                    flash=(
+                        "info",
+                        f"Run {run_id} created in Step-by-Step mode. Use Execute Next Step or Pause below.",
+                    ),
+                )
             st.rerun()
         except WorkflowError as exc:
             st.error(f"Input rejected: {exc}")
 
-    with st.expander("Reference: Seeded Students, Courses & Schedules", expanded=False):
+    with st.expander(f"Reference: Seeded Students ({len(students)}), Courses ({len(courses)}) & Schedules", expanded=False):
         r1, r2 = st.columns(2)
         with r1:
             st.markdown("**Students**")
-            students = get_all_students()
             st.dataframe(
                 [
                     {
@@ -391,14 +552,25 @@ def render_new_registration() -> None:
                     }
                     for s in students
                 ],
-                use_container_width=True,
+                width="stretch",
                 hide_index=True,
             )
         with r2:
             st.markdown("**Courses**")
-            st.dataframe(get_all_courses(), use_container_width=True, hide_index=True)
+            st.dataframe(courses, width="stretch", hide_index=True)
         st.markdown("**Course Schedules**")
-        st.dataframe(get_all_schedules(), use_container_width=True, hide_index=True)
+        st.dataframe(get_all_schedules(), width="stretch", hide_index=True)
+
+
+def _sync_selectbox_key(key: str, options: list[str], preferred_id: str | None) -> None:
+    """Keep a selectbox session state synchronized when navigated programmatically."""
+    if not options:
+        return
+    should_sync = st.session_state.pop("sync_run_selection", False)
+    if should_sync and preferred_id in options:
+        st.session_state[key] = preferred_id
+    elif key not in st.session_state or st.session_state[key] not in options:
+        st.session_state[key] = preferred_id if preferred_id in options else options[0]
 
 
 def render_workflow_monitor() -> None:
@@ -411,13 +583,12 @@ def render_workflow_monitor() -> None:
         return
 
     run_ids = [r["run_id"] for r in all_runs]
-    default_id = st.session_state.get("selected_run_id")
-    default_idx = run_ids.index(default_id) if default_id in run_ids else 0
+    _sync_selectbox_key("monitor_run_select", run_ids, st.session_state.get("selected_run_id"))
 
     selected_id = st.selectbox(
         "Select Workflow Run",
         options=run_ids,
-        index=default_idx,
+        key="monitor_run_select",
         format_func=lambda rid: next(
             (
                 f"{r['run_id']} | {r['student_id']} → {r['course_code']} | {r['run_status']}"
@@ -436,10 +607,17 @@ def render_workflow_monitor() -> None:
         return
 
     m1, m2, m3, m4 = st.columns(4)
-    m1.metric("Run ID", run["run_id"])
-    m2.metric("Student → Course", f"{run['student_id']} → {run['course_code']}")
-    m3.metric("Current Step", run["current_step"])
-    m4.metric("Pending Approval", "Yes" if run["pending_approval"] else "No")
+    with m1:
+        render_kpi_card("Run ID", run["run_id"])
+    with m2:
+        render_kpi_card("Student → Course", f"{run['student_id']} → {run['course_code']}")
+    with m3:
+        render_kpi_card(
+            "Current Step",
+            HUMAN_STEP_NAMES.get(run["current_step"], run["current_step"]),
+        )
+    with m4:
+        render_kpi_card("Pending Approval", "Yes" if run["pending_approval"] else "No")
 
     st.markdown(
         f"**Run Status:** {render_badge(run['run_status'])} &nbsp; "
@@ -454,29 +632,47 @@ def render_workflow_monitor() -> None:
     if status == "IN_PROGRESS":
         c1, c2, c3 = st.columns(3)
         with c1:
-            if st.button("▶ Execute Next Step", use_container_width=True, type="primary"):
+            if st.button("▶ Execute Next Step", width="stretch", type="primary"):
                 res = execute_next_step(selected_id)
                 st.session_state["monitor_notice"] = res["message"]
+                if res["run"]["run_status"] == "PENDING_APPROVAL":
+                    navigate_to(
+                        "Approval",
+                        selected_id,
+                        flash=("success", "All 5 validations passed! Ready for your confirmation."),
+                    )
                 st.rerun()
         with c2:
-            if st.button("⏩ Run Remaining Steps", use_container_width=True):
+            if st.button("⏩ Run Remaining Steps", width="stretch"):
                 res = run_all_steps(selected_id)
                 st.session_state["monitor_notice"] = res["message"]
+                if res["run"]["run_status"] == "PENDING_APPROVAL":
+                    navigate_to(
+                        "Approval",
+                        selected_id,
+                        flash=("success", "All 5 validations passed! Ready for your confirmation."),
+                    )
                 st.rerun()
         with c3:
-            if st.button("⏸ Pause Workflow", use_container_width=True):
+            if st.button("⏸ Pause Workflow", width="stretch"):
                 res = pause_run(selected_id)
                 st.session_state["monitor_notice"] = res["message"]
                 st.rerun()
     elif status == "PAUSED":
         c1, c2 = st.columns(2)
         with c1:
-            if st.button("⏯ Resume & Complete Validations", use_container_width=True, type="primary"):
+            if st.button("⏯ Resume & Complete Validations", width="stretch", type="primary"):
                 res = resume_run(selected_id, auto_complete=True)
                 st.session_state["monitor_notice"] = res["message"]
+                if res["run"]["run_status"] == "PENDING_APPROVAL":
+                    navigate_to(
+                        "Approval",
+                        selected_id,
+                        flash=("success", f"Resumed run {selected_id} passed all 5 checks!"),
+                    )
                 st.rerun()
         with c2:
-            if st.button("▶ Resume Next Step Only", use_container_width=True):
+            if st.button("▶ Resume Next Step Only", width="stretch"):
                 resume_run(selected_id, auto_complete=False)
                 res = execute_next_step(selected_id)
                 st.session_state["monitor_notice"] = res["message"]
@@ -488,11 +684,23 @@ def render_workflow_monitor() -> None:
             st.rerun()
     elif status in ("COMPLETED", "REJECTED"):
         st.success(f"This run reached terminal state **{status}**.")
-        if st.button("Verify Idempotent Resume (Duplicate Protection Check)"):
-            res = resume_run(selected_id)
-            st.info(res["message"])
+        b1, b2 = st.columns(2)
+        with b1:
+            if st.button("Verify Idempotent Resume (Duplicate Protection Check)", width="stretch"):
+                res = resume_run(selected_id)
+                st.info(res["message"])
+        with b2:
+            if st.button("➕ Start Another Registration", width="stretch"):
+                navigate_to("New Registration")
+                st.rerun()
     elif status == "FAILED":
-        st.error(f"Workflow stopped at **{run['current_step']}**. No registration or seat change occurred.")
+        st.error(
+            f"Workflow stopped at **{HUMAN_STEP_NAMES.get(run['current_step'], run['current_step'])}**. "
+            "No registration or seat change occurred."
+        )
+        if st.button("➕ Try Another Registration", type="primary"):
+            navigate_to("New Registration")
+            st.rerun()
 
     notice = st.session_state.pop("monitor_notice", None)
     if notice:
@@ -508,27 +716,48 @@ def render_approval() -> None:
 
     pending_runs = list_runs(status_filter="PENDING_APPROVAL")
     selected_id = st.session_state.get("selected_run_id")
+    selected_run = get_run(selected_id) if selected_id else None
+
+    if selected_run and selected_run["run_status"] in ("COMPLETED", "REJECTED"):
+        st.info(
+            f"Run `{selected_run['run_id']}` ({selected_run['student_id']} → {selected_run['course_code']}) "
+            f"is **{selected_run['run_status']}**."
+        )
+        c1, c2, c3 = st.columns(3)
+        with c1:
+            if st.button("➕ Start Another Registration", type="primary", width="stretch"):
+                navigate_to("New Registration")
+                st.rerun()
+        with c2:
+            if st.button("📜 View Registration History", width="stretch"):
+                navigate_to("Registration History", selected_run["run_id"])
+                st.rerun()
+        with c3:
+            if pending_runs and st.button(
+                f"⏭ Review Next Pending ({len(pending_runs)})",
+                width="stretch",
+            ):
+                navigate_to("Approval", pending_runs[0]["run_id"])
+                st.rerun()
+        steps = get_run_steps(selected_run["run_id"])
+        render_ai_panel(selected_run, steps)
+        render_step_pipeline(steps)
+        return
 
     if not pending_runs:
-        selected_run = get_run(selected_id) if selected_id else None
-        if selected_run and selected_run["run_status"] in ("COMPLETED", "REJECTED"):
-            st.info(
-                f"Run `{selected_run['run_id']}` is already **{selected_run['run_status']}**."
-            )
-            steps = get_run_steps(selected_run["run_id"])
-            render_ai_panel(selected_run, steps)
-            render_step_pipeline(steps)
-            return
-
         st.info("There are currently no runs in PENDING_APPROVAL state.")
+        if st.button("➕ Start New Registration", type="primary"):
+            navigate_to("New Registration")
+            st.rerun()
         return
 
     pending_ids = [r["run_id"] for r in pending_runs]
-    default_idx = pending_ids.index(selected_id) if selected_id in pending_ids else 0
+    _sync_selectbox_key("approval_run_select", pending_ids, selected_id)
+
     chosen_id = st.selectbox(
         "Select Run Awaiting Confirmation",
         options=pending_ids,
-        index=default_idx,
+        key="approval_run_select",
         format_func=lambda rid: next(
             (
                 f"{r['run_id']} | {r['student_id']} → {r['course_code']} | Updated {r['updated_at']}"
@@ -582,23 +811,20 @@ def render_approval() -> None:
 
     b1, b2 = st.columns(2)
     with b1:
-        if st.button("✅ Confirm Registration", type="primary", use_container_width=True):
+        if st.button("✅ Confirm Registration", type="primary", width="stretch"):
             try:
                 outcome = confirm_registration(chosen_id)
-                if outcome["success"]:
-                    st.success(outcome["message"])
-                    st.balloons()
-                else:
-                    st.error(outcome["message"])
-                st.session_state["selected_run_id"] = chosen_id
+                level = "success" if outcome["success"] else "error"
+                navigate_to("Approval", chosen_id, flash=(level, outcome["message"]))
+                st.rerun()
             except ApprovalError as exc:
                 st.error(str(exc))
     with b2:
-        if st.button("❌ Reject Registration", use_container_width=True):
+        if st.button("❌ Reject Registration", width="stretch"):
             try:
                 outcome = reject_registration(chosen_id)
-                st.info(outcome["message"])
-                st.session_state["selected_run_id"] = chosen_id
+                navigate_to("Approval", chosen_id, flash=("info", outcome["message"]))
+                st.rerun()
             except ApprovalError as exc:
                 st.error(str(exc))
 
@@ -636,11 +862,14 @@ def render_history() -> None:
         if not runs:
             st.info("No matching workflow runs found.")
         else:
-            st.dataframe(runs, use_container_width=True, hide_index=True)
+            st.dataframe(runs, width="stretch", hide_index=True)
 
+            run_ids = [r["run_id"] for r in runs]
+            _sync_selectbox_key("history_run_select", run_ids, st.session_state.get("selected_run_id"))
             inspect_id = st.selectbox(
                 "Inspect Step History for Run",
-                options=[r["run_id"] for r in runs],
+                options=run_ids,
+                key="history_run_select",
             )
             inspected_run = get_run(inspect_id)
             inspected_steps = get_run_steps(inspect_id)
@@ -667,17 +896,20 @@ def render_history() -> None:
         if not regs:
             st.info("No confirmed registrations yet.")
         else:
-            st.dataframe(regs, use_container_width=True, hide_index=True)
+            st.dataframe(regs, width="stretch", hide_index=True)
 
     with tab_db:
-        st.subheader("Students (`students`)")
-        st.dataframe(get_all_students(), use_container_width=True, hide_index=True)
+        students = get_all_students()
+        st.subheader(f"Students (`students` — {len(students)} records)")
+        st.dataframe(students, width="stretch", hide_index=True)
 
-        st.subheader("Courses (`courses`)")
-        st.dataframe(get_all_courses(), use_container_width=True, hide_index=True)
+        courses = get_all_courses()
+        st.subheader(f"Courses (`courses` — {len(courses)} records)")
+        st.dataframe(courses, width="stretch", hide_index=True)
 
-        st.subheader("Schedules (`course_schedule`)")
-        st.dataframe(get_all_schedules(), use_container_width=True, hide_index=True)
+        schedules = get_all_schedules()
+        st.subheader(f"Schedules (`course_schedule` — {len(schedules)} slots)")
+        st.dataframe(schedules, width="stretch", hide_index=True)
 
 
 def render_sidebar() -> str:
@@ -691,7 +923,7 @@ def render_sidebar() -> str:
         if "active_page" not in st.session_state or st.session_state["active_page"] not in PAGES:
             st.session_state["active_page"] = PAGES[0]
 
-        selected = st.radio(
+        st.radio(
             "Navigation",
             options=list(PAGES),
             key="active_page",
@@ -709,9 +941,15 @@ def render_sidebar() -> str:
 
         with st.expander("Demo Reset"):
             confirm_reset = st.checkbox("Confirm reset to seed data")
-            if st.button("Reset Database", disabled=not confirm_reset, use_container_width=True):
+            if st.button("Reset Database", disabled=not confirm_reset, width="stretch"):
                 reset_db()
-                st.session_state.pop("selected_run_id", None)
+                for key in (
+                    "selected_run_id",
+                    "monitor_run_select",
+                    "approval_run_select",
+                    "history_run_select",
+                ):
+                    st.session_state.pop(key, None)
                 st.success("Database reset to clean sample fixtures.")
                 st.rerun()
 
@@ -729,6 +967,9 @@ def main() -> None:
     inject_styles()
 
     active_page = render_sidebar()
+    render_top_nav(active_page)
+    show_flash_banner()
+
     if active_page == "Dashboard":
         render_dashboard()
     elif active_page == "New Registration":

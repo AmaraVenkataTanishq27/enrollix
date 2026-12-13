@@ -134,6 +134,14 @@ streamlit run app.py
 | `S110` | Priya Menon | `Paid` | `CS201`, `CS202`, `CS301`, `CS305` | `CS309` (Fri 10:30–12:00) |
 | `S111` | Aditya Kulkarni | `Unpaid` | `CS201`, `CS202`, `CS301` | None |
 | `S112` | Sneha Iyer | `Paid` | `CS201`, `CS202`, `CS301` | None (Demo `REJECTED` for `CS309`) |
+| `S113` | Ishaan Malhotra | `Paid` | `CS201`, `CS202`, `CS301`, `CS302` | `CS308` (Mon/Wed 14:00–15:30) |
+| `S114` | Kavya Reddy | `Paid` | `CS201`, `CS202` | None |
+| `S115` | Arjun Deshmukh | `Unpaid` | `CS201`, `CS202`, `CS301` | None |
+| `S116` | Tanvi Chatterjee | `Paid` | `CS201`, `CS202`, `CS301`, `CS305` | `CS310` (Wed 15:30–17:00) |
+| `S117` | Siddharth Joshi | `Paid` | `CS202` | None |
+| `S118` | Anjali Menon | `Paid` | `CS201`, `CS202`, `CS301` | None |
+| `S119` | Kabir Khanna | `Unpaid` | None | None |
+| `S120` | Riya Kapoor | `Paid` | `CS201`, `CS202`, `CS301`, `CS302` | None |
 
 ### Courses
 | `course_code` | `course_name` | `prerequisite` | `available_seats` | Schedule |
